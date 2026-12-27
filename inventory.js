@@ -53,7 +53,8 @@ const ShopInventory=(()=>{
     check(items.some(p=>!p.hidden),'Оставьте хотя бы один товар на витрине.');
     const next=Math.max(...ids)+1;
     const design=typeof window!=='undefined'?window.ShopAppearance:require('./appearance.js');
-    const result={...design.clean(raw,base),categories,next:Number.isSafeInteger(raw.next)?Math.max(next,raw.next):next,items};
+    const page=typeof window!=='undefined'?window.ShopHome:require('./home.js');
+    const result={...design.clean(raw,base),home:page.clean(raw.home),categories,next:Number.isSafeInteger(raw.next)?Math.max(next,raw.next):next,items};
     check(JSON.stringify(result).length<maxSize,'Не хватает места для фото. Уберите часть снимков или уменьшите их размер.');
     return result;
   }

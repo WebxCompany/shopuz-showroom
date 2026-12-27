@@ -30,19 +30,28 @@
     if(!res.ok)throw Error(result.error||'Не удалось выполнить действие.');
     return result;
   }
-  async function save(next){
+  const context={$,esc,icon,options,owner,api,getData:()=>data,getVersion:()=>version,save,message,report,ask,price,compress,url};
+  const narrow=matchMedia('(max-width:540px)');
+  const searchLabel=()=>{$('#q').placeholder=narrow.matches?'Найти товар':'Название или артикул'};
+  searchLabel();narrow.addEventListener('change',searchLabel);
+  const versions=versionLog(context),bulk=bulkEditor(context),builder=homeBuilder(context);
+  const views=ShopViews.mount({...context,states,getTab:()=>tab,setTab:value=>{tab=value},render,reset});
+  async function save(next,action='product'){
     if(busy)throw Error('Дождитесь сохранения.');
     const clean=ShopInventory.clean(next,SHOP);
     busy=true;
     try{
       if(owner){
-        version=(await api('save',{version,data:clean})).version;
+        const payload=await api('save',{version,data:clean,action});
+        version=payload.version;versions.set(payload.history);
       }else{
         if(localStorage.getItem(ShopInventory.key)!==version)throw Error('Каталог изменили в другой вкладке. Обновите страницу, чтобы увидеть изменения.');
         const raw=JSON.stringify(clean);
         localStorage.setItem(ShopInventory.key,raw);version=raw;
+        $('#issue').textContent='';
+        await versions.record(data,action);
       }
-      data=clean;$('#issue').textContent='';render();
+      data=clean;if(owner)$('#issue').textContent='';render();
     }finally{busy=false}
   }
   function render(){
@@ -63,34 +72,41 @@
   }
   function listing(){
     const q=norm($('#q').value), cat=$('#category').value, order=$('#sort').value;
-    const items=data.items.filter(p=>(tab==='all'||state(p)===tab)&&(!cat||p.category===cat)&&norm([...p.title,sku(p)].join(' ')).includes(q));
+    const items=data.items.filter(p=>views.matches(p)&&(tab==='all'||state(p)===tab)&&(!cat||p.category===cat)&&norm([...p.title,sku(p)].join(' ')).includes(q));
     if(order==='new')items.sort((a,b)=>b.id-a.id);
     if(order==='price')items.sort((a,b)=>a.price-b.price);
     if(order==='stock')items.sort((a,b)=>(a.stock??Infinity)-(b.stock??Infinity));
     $('#rows').innerHTML=items.map(p=>{
       const s=state(p);
       const status=p.hidden?'Скрыт':p.stock===0?'Нет в наличии':'На витрине';
-      return '<button class="row entry" data-edit="'+p.id+'" aria-label="Изменить · '+esc(p.title[0])+'">'+
+      return '<div class="select-row"><label><input type="checkbox" data-select="'+p.id+'" aria-label="Выбрать · '+esc(p.title[0])+'"></label>'+
+        '<button class="row entry" data-edit="'+p.id+'" aria-label="Изменить · '+esc(p.title[0])+'">'+
         '<span class="item"><img loading="lazy" src="'+esc(url(p.image))+'" alt=""><span><b>'+esc(p.title[0])+'</b><small>'+sku(p)+'</small></span></span>'+
         '<span class="category">'+esc(data.categories[p.category][0])+'</span>'+
         '<span class="price">'+price(p.price)+'</span><span class="stock">'+(p.stock??'Без учёта')+'</span>'+
-        '<span class="state '+s+'">'+status+'</span>'+icon('chevron-right')+'</button>';
+        '<span class="state '+s+'">'+status+'</span>'+icon('chevron-right')+'</button></div>';
     }).join('')||'<p class="none">По этим условиям товаров нет.</p>';
     $('#result-count').textContent='Показано '+items.length+' из '+data.items.length;
-    $('#clear').hidden=!(q||cat||tab!=='all'||order!=='base');
+    $('#clear').hidden=!(q||cat||tab!=='all'||order!=='base'||views.active());
+    bulk.refresh();
   }
   function reset(){
-    tab='all';$('#q').value='';$('#category').value='';$('#sort').value='base';render();
+    views.reset();tab='all';$('#q').value='';$('#category').value='';$('#sort').value='base';render();
   }
   function route(){
-    const id=location.hash==='#design'?'design':location.hash==='#backup'?'backup':'products';
+    $('#flash').hidden=true;
+    const key=location.hash.slice(1);
+    const id=['design','home','versions','backup'].includes(key)?key:'products';
     for(const a of document.querySelectorAll('nav a')){
       if(a.hash==='#'+id)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');
     }
-    $('#goods').hidden=id!=='products';$('#design').hidden=id!=='design';$('#backup').hidden=id!=='backup';
+    $('#goods').hidden=id!=='products';
+    for(const section of ['home','design','versions','backup'])$('#'+section).hidden=id!==section;
+    if(id==='home')builder.open();else builder.close();
+    if(id==='versions')versions.show();
     if(id==='design'){
       ShopAppearance.mount($('#appearance'),{brand:data.brand,appearance:{...data.appearance},items:data.items.filter(p=>!p.hidden)},async v=>{
-        await save({...data,...v});
+        await save({...data,...v},'design');
         message('Оформление сохранено');
       });
     }
@@ -131,8 +147,13 @@
     dirty=false;edit.close();
   }
   async function compress(file){
-    if(!['image/jpeg','image/webp','image/png'].includes(file.type)||file.size>12*1024*1024)throw Error('Загрузите JPEG, PNG или WebP до 12 МБ.');
-    const pic=await createImageBitmap(file);
+    // Some file pickers leave WebP's MIME type empty. Validate the bytes before decoding.
+    const bytes=new Uint8Array(await file.slice(0,12).arrayBuffer());
+    const signature=String.fromCharCode(...bytes);
+    const type=signature.startsWith('RIFF')&&signature.slice(8)==='WEBP'?'image/webp':
+      signature.startsWith('\x89PNG\r\n\x1a\n')?'image/png':signature.startsWith('\xff\xd8\xff')?'image/jpeg':'';
+    if(!type||file.size>12*1024*1024)throw Error('Загрузите JPEG, PNG или WebP до 12 МБ.');
+    const pic=await createImageBitmap(file.slice(0,file.size,type)).catch(()=>{throw Error('Не удалось прочитать изображение. Выберите другой файл.')});
     try{
       const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
       for(const size of [1180,920,720,540]){
@@ -144,7 +165,7 @@
         if(value.length<320000)return value;
       }
       throw Error('Уменьшите разрешение фотографии.');
-    }finally{pic.close()}
+    }finally{pic.close?.()}
   }
   $('#photo').onchange=async e=>{
     const files=[...e.target.files];e.target.value='';
@@ -178,7 +199,7 @@
   };
   $('#remove').onclick=async()=>{
     if(!current||reading||busy||!await ask('Удалить товар?',current.title[0]+' будет удалён из каталога. Его можно скрыть, если планируете вернуть в продажу.','Удалить'))return;
-    try{await save({...data,items:data.items.filter(p=>p.id!==current.id)});dirty=false;edit.close();message('Товар удалён')}
+    try{await save({...data,items:data.items.filter(p=>p.id!==current.id)},'delete');dirty=false;edit.close();message('Товар удалён')}
     catch(e){$('#edit-error').textContent=e.message}
   };
   $('#duplicate').onclick=()=>{
@@ -192,7 +213,7 @@
     const returnTo=$('[data-edit="'+current?.id+'"]')||$('#create');
     returnTo.focus({preventScroll:true});
   });
-  window.addEventListener('beforeunload',e=>{if(dirty||busy){e.preventDefault();e.returnValue=''}});
+  window.addEventListener('beforeunload',e=>{if(dirty||busy||builder.unsafe()){e.preventDefault();e.returnValue=''}});
   $('#create').onclick=()=>open();
   $('#rows').onclick=e=>{
     const b=e.target.closest('[data-edit]');
@@ -231,7 +252,7 @@
   $('#group-form').onsubmit=async e=>{
     e.preventDefault();
     const categories=Object.fromEntries([...list.children].map(r=>[r.dataset.group,[...r.querySelectorAll('input')].map(el=>el.value)]));
-    try{await save({...data,categories});dirty=false;groups.close();message('Категории сохранены')}
+    try{await save({...data,categories},'groups');dirty=false;groups.close();message('Категории сохранены')}
     catch(error){$('#group-error').textContent=error.message}
   };
   $('#export').onclick=()=>{
@@ -245,17 +266,20 @@
     try{
       if(file.size>8000000)throw Error('Выберите копию каталога до 8 МБ.');
       const imported=ShopInventory.clean(JSON.parse(await file.text()),SHOP);
-      if(!await ask('Заменить текущие данные?',imported.brand+' · товаров в копии '+imported.items.length+'. Текущие товары и оформление будут заменены.','Восстановить'))return;
-      await save(imported);reset();message('Копия восстановлена');
+      if(!await ask('Заменить текущие данные?',imported.brand+' · товаров в копии '+imported.items.length+'. Товары, главная и оформление будут заменены.','Восстановить'))return;
+      await save(imported,'import');reset();message('Копия восстановлена');
     }catch(err){report(err instanceof SyntaxError?Error('Выберите файл JSON из этого раздела.'):err)}
   };
   $('#reset').onclick=async()=>{
-    if(owner||!await ask('Сбросить изменения?','Удалить сохранённую в этом браузере копию и вернуть исходное оформление и товары?','Сбросить'))return;
+    if(owner||busy||!await ask('Сбросить изменения?','Удалить копию, историю, фильтры и черновик главной в этом браузере и вернуть исходный магазин?','Сбросить'))return;
+    if(localStorage.getItem(ShopInventory.key)!==version){report(Error('Изменения в другой вкладке. Обновите страницу.'));return}
+    try{await versions.clear()}catch{report(Error('Не удалось очистить историю. Проверьте доступ к хранилищу.'));return}
+    builder.discard();views.clear();
     localStorage.removeItem(ShopInventory.key);version=null;data=ShopInventory.clean(SHOP,SHOP);
     reset();$('#issue').textContent='';message('Восстановлена исходная версия');
   };
   $('#publish').onclick=async()=>{
-    if(!owner||busy||!await ask('Обновить общую витрину?',data.brand+' · товаров на витрине '+data.items.filter(p=>!p.hidden).length+'. Оформление и видимые товары будут доступны всем по ссылке.','Опубликовать'))return;
+    if(!owner||busy||!await ask('Обновить общую витрину?',data.brand+' · товаров на витрине '+data.items.filter(p=>!p.hidden).length+'. Будут опубликованы сохранённые блоки главной, оформление и видимые товары. Черновики не попадут на сайт.','Опубликовать'))return;
     busy=true;$('#publish').disabled=true;$('#publish').textContent='Публикуем…';
     try{
       const result=await api('publish',{version});
@@ -268,7 +292,7 @@
       const token=new URLSearchParams(location.hash.slice(1)).get('access');
       if(token)history.replaceState(null,'',location.pathname+location.search);
       const payload=await api('read',{token});
-      data=payload.data;version=payload.version;
+      data=payload.data;version=payload.version;versions.set(payload.history);
       $('#mode').textContent='Панель владельца. Изменения хранятся на компьютере до публикации.';
       $('#publish').hidden=!payload.canPublish;
       $('#reset-block').hidden=true;$('#visit').href='../';

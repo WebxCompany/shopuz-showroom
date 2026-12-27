@@ -4,7 +4,7 @@ const hero=$('.hero'),header=$('.nav'),shopperLink=$('.buy-frame'),sheets=$$('.s
 const host=$('#stage'),zone=$('.turn-zone'),chapters=$$('[data-index]'),play=$('.play-state'),coast=$('#coast'),roses=$('#bloom');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)'), narrow=matchMedia('(max-aspect-ratio: 1/1)');
 const lengths=[6.82,8.5,6.17],clips=[coast,null,roses],group=['wear','beauty','flower'];
-let activeScene=0,elapsed=0,paused=reduced.matches||Boolean(navigator.connection?.saveData),isVisible=true,locking=false;
+let activeScene=0,elapsed=0,paused=editing||reduced.matches||Boolean(navigator.connection?.saveData),isVisible=true,locking=false;
 let art=null,failed=false,holder=host,inspectMode=false,detached=false;
 let spin=0,pitch=0,offset=0,aimX=0,aimY=0,u=0,v=0,t=0,lastPaint=0,startTouch,rotating;
 let dirty=true,frame=0,last=0,autoplayDenied=false,slideToken=0;

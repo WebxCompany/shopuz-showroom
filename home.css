@@ -1,0 +1,24 @@
+.on-item #home-blocks{display:none}
+#home-blocks>section{margin-block:clamp(28px,4vw,70px);overflow-wrap:anywhere}
+#home-blocks>section:last-child{margin-bottom:0}
+#home-blocks p{max-width:62ch;white-space:pre-line;font-size:clamp(17px,1.35vw,23px);line-height:1.55}
+.home-banner,.home-text{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:center}
+.home-banner{border-radius:var(--r);overflow:hidden;background:var(--soft)}
+.home-banner>div{padding:clamp(32px,5vw,110px)}
+.home-banner h2{font-size:clamp(40px,5vw,90px);line-height:1.06}
+.home-banner p{margin-top:20px}
+.home-banner .btn{font-size:18px;margin-top:30px;max-width:100%;text-align:left}
+.home-banner img{height:100%;min-height:320px;max-height:clamp(380px,44vw,720px);object-fit:cover;object-position:50% 35%}
+.home-text{gap:var(--gap);align-items:start;padding-block:clamp(24px,3vw,54px);border-block:1px solid var(--line)}
+.home-text h2{font-size:clamp(34px,3.2vw,62px)}
+.home-picks h2{margin-bottom:clamp(20px,2.4vw,38px)}
+@media(max-width:760px){
+  .home-banner,.home-text{grid-template-columns:minmax(0,1fr)}
+  .home-banner img{grid-row:1;min-height:0;aspect-ratio:6/5;max-height:380px}
+  .home-banner>div{padding:clamp(20px,5vw,36px)}
+  .home-banner h2{font-size:clamp(32px,8.5vw,48px)}
+  .home-banner p{margin-top:12px}
+  .home-banner .btn{margin-top:19px;font-size:16px;min-height:46px;padding:12px 16px}
+}
+html.editing #sandbox{display:none}
+html.editing *{transition:none!important;animation:none!important;scroll-behavior:auto}

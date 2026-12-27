@@ -277,5 +277,6 @@ const SHOP = {
       "tone": "green"
     }
   ],
+  "home": [],
   "next": 13
 };

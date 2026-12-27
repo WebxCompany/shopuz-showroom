@@ -192,7 +192,7 @@ const ShopAppearance = (() => {
           </select></label>
         </div>
         <label class="ap-check"><input type="checkbox" name="cover">
-          <span>Показывать обложку<small>Выключите, чтобы сразу открывался каталог без летней подборки.</small></span>
+          <span>Летняя видеообложка<small>Показывать перед блоками главной страницы и каталогом.</small></span>
         </label>
       </fieldset>
       <div class="ap-demo">

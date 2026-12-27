@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="../fonts.css">
   <link rel="stylesheet" href="admin.css">
   <link rel="stylesheet" href="../appearance.css">
+  <link rel="stylesheet" href="editor.css">
 </head>
 <body>
   <header>
@@ -17,7 +18,9 @@
       <div class="admin-brand"><img src="../flower.svg" width="31" height="31" alt=""><b id="name">Market</b></div>
       <nav aria-label="Управление">
         <a href="#products" aria-current="page">Товары</a>
+        <a href="#home">Главная</a>
         <a href="#design">Оформление</a>
+        <a href="#versions">История</a>
         <a href="#backup">Копии</a>
       </nav>
       <a id="visit" class="outline" href="../?preview=1" target="_blank" rel="noopener">На витрину <svg class="icon"><use href="#i-arrow-up-right"></use></svg></a>
@@ -30,22 +33,36 @@
       <div id="tabs" aria-label="Статус товара"></div>
       <div class="table-wrap">
         <div class="filters">
-          <label class="find"><svg class="icon"><use href="#i-search"></use></svg><input type="search" id="q" placeholder="Название или артикул" aria-label="Название или артикул"></label>
+          <label class="find"><svg class="icon"><use href="#i-search"></use></svg><input type="search" id="q" maxlength="80" placeholder="Название или артикул" aria-label="Название или артикул"></label>
           <select id="category" aria-label="Категория"><option value="">Все категории</option></select>
           <select id="sort" aria-label="Порядок товаров"><option value="base">По порядку</option><option value="new">Новые сверху</option><option value="price">Сначала дешевле</option><option value="stock">По остатку</option></select>
-          <button class="outline" id="groups" aria-label="Категории" title="Управление категориями"><svg class="icon"><use href="#i-sliders-horizontal"></use></svg><span>Категории</span></button>
+          <button class="outline" id="views" aria-label="Фильтры и сохранённые поиски" title="Фильтры и сохранённые поиски"><svg class="icon"><use href="#i-sliders-horizontal"></use></svg><span>Фильтры</span></button>
+          <button class="outline" id="groups" aria-label="Категории" title="Управление категориями"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><span>Категории</span></button>
+        </div>
+        <div id="view-label" hidden><span></span><button>Сбросить</button></div>
+        <div class="selection"><label><input id="select-page" type="checkbox"> <span>Выбрать все</span></label>
+          <div id="selection-actions" hidden><button id="unselect">Снять выбор</button><button id="bulk-open">Изменить</button></div>
         </div>
         <div class="row heading" aria-hidden="true"><span>Товар</span><span>Категория</span><span>Цена, сум</span><span>Остаток</span><span>Статус</span></div>
         <div id="rows"></div>
         <footer><span id="result-count" role="status"></span><button id="clear" hidden>Сбросить фильтры</button></footer>
       </div>
     </section>
+    <section hidden id="home"></section>
     <section hidden id="design"><h1>Оформление</h1><div id="appearance"></div></section>
+    <section hidden id="versions">
+      <h1>История изменений</h1>
+      <p class="intro">Здесь хранятся 12 последних версий магазина. Выберите дату, чтобы сравнить её с текущей версией.</p>
+      <div class="version-grid">
+        <div id="timeline"></div>
+        <article id="comparison" hidden></article>
+      </div>
+    </section>
     <section hidden id="backup">
       <h1>Копии каталога</h1>
       <div class="backups">
-        <article><h2>Сохранить копию</h2><p>Все товары, скрытые позиции, фотографии и оформление магазина в одном файле JSON.</p><button class="primary" id="export">Скачать копию</button></article>
-        <article><h2>Загрузить копию</h2><p>Замените каталог и оформление данными из сохранённой копии. Сначала можно проверить количество товаров.</p><button class="outline" id="import">Выбрать файл</button><input type="file" id="json" accept=".json,application/json" hidden></article>
+        <article><h2>Сохранить копию</h2><p>Товары, скрытые позиции, фотографии, главная страница и оформление в одном файле JSON.</p><button class="primary" id="export">Скачать копию</button></article>
+        <article><h2>Загрузить копию</h2><p>Замените каталог, главную страницу и оформление данными из сохранённой копии. Сначала можно проверить количество товаров.</p><button class="outline" id="import">Выбрать файл</button><input type="file" id="json" accept=".json,application/json" hidden></article>
         <article id="reset-block"><h2>Начать заново</h2><p>Удалите изменения в этом браузере и вернитесь к исходной версии магазина.</p><button class="outline" id="reset">Сбросить изменения</button></article>
       </div>
     </section>
@@ -92,6 +109,23 @@
       <div class="bar"><button type="button" class="outline" id="group-cancel">Отмена</button><button type="submit" class="primary">Сохранить</button></div>
     </form>
   </dialog>
+  <dialog id="views-dialog" aria-labelledby="views-title">
+    <form id="views-form">
+      <div class="bar"><h2 id="views-title">Фильтры</h2><button class="square" type="button" aria-label="Закрыть"><svg class="icon"><use href="#i-x"></use></svg></button></div>
+      <div id="saved-views"></div>
+      <p id="view-context"></p>
+      <div class="batch-options">
+        <label>Цена от, сум<input name="min" type="number" min="0" max="999999999" step="1" inputmode="numeric"></label>
+        <label>Цена до, сум<input name="max" type="number" min="1" max="999999999" step="1" inputmode="numeric"></label>
+        <label>Остаток до, шт.<input name="stock" type="number" min="0" max="99999" step="1" inputmode="numeric"></label>
+        <small>При заданном остатке товары без учёта не попадут в список.</small>
+      </div>
+      <label>Сохранить фильтр под именем<input name="title" placeholder="Необязательно" maxlength="40"></label>
+      <p role="alert" id="view-error"></p>
+      <div class="bar"><button type="button" id="view-clear">Сбросить всё</button><button type="submit" class="primary">Применить</button></div>
+    </form>
+  </dialog>
+  <dialog id="batch" aria-labelledby="batch-title"></dialog>
   <dialog id="ask" aria-labelledby="question">
     <h2 id="question"></h2><p id="context"></p>
     <form method="dialog" class="bar"><button class="outline" value="no" autofocus>Отмена</button><button class="primary" id="yes" value="yes"></button></form>
@@ -101,6 +135,11 @@
   <script src="../icons.js"></script>
   <script src="../catalog.js"></script>
   <script src="../appearance.js"></script>
+  <script src="../home.js"></script>
   <script src="../inventory.js"></script>
+  <script src="versions.js"></script>
+  <script src="views.js"></script>
+  <script src="bulk.js"></script>
+  <script src="builder.js"></script>
   <script src="admin.js"></script>
 </body></html>

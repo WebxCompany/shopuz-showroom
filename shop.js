@@ -1,8 +1,10 @@
 'use strict';
 const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
 const root=document.documentElement, panel=$('#panel'), preview=$('#preview'), toast=$('#toast');
+const editing=window.self!==window.top&&new URLSearchParams(location.search).has('editor');
+if(editing)root.classList.add('editing');
 const storageKey=document.body.classList.contains('preview-mode')?'market-preview-cart':'shop-uz-4';
-const old=(()=>{try{return JSON.parse(localStorage.getItem(storageKey))||{}}catch{return {}}})();
+const old=(()=>{try{return !editing&&JSON.parse(localStorage.getItem(storageKey))||{}}catch{return {}}})();
 const {items,look,categories,brand,tones={}}=SHOP;
 const username=SHOP.telegram.trim().replace(/^@/,'');
 const live=/^[a-zA-Z][a-zA-Z0-9_]{3,30}[a-zA-Z0-9]$/.test(username);
@@ -18,7 +20,7 @@ for(const row of Array.isArray(old.lines)?old.lines.filter(validLine):[]){
 }
 let wishes=new Set(Array.isArray(old.wishes)?old.wishes.filter(id=>item(id)):[]);
 let lang=root.lang, dark=root.dataset.theme==='dark', category='',sort='default';
-const save=()=>{try{localStorage.setItem(storageKey,JSON.stringify({lang,dark,lines,wishes:[...wishes]}))}catch{}};
+const save=()=>{if(editing)return;try{localStorage.setItem(storageKey,JSON.stringify({lang,dark,lines,wishes:[...wishes]}))}catch{}};
 const tr=(a,b)=>lang==='uz'?b:a, local=pair=>tr(...pair);
 const icon=i=>'<svg class="icon" aria-hidden="true"><use href="#i-'+i+'"></use></svg>';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -68,6 +70,7 @@ function shell(){
   $('#catalog h2 span').textContent=catalog();
   $('.foot').innerHTML=logo()+'<div class="foot-links">'+button('jump',catalog())+button('help',help())+button('wishes',fav())+button('cart',bag())+'</div>'+langSwitch()+'<a class="ico" href="#top" aria-label="'+tr('Наверх','Yuqoriga')+'">'+icon('arrow-up')+'</a>';
   window.ShopAppearance?.apply(SHOP);
+  ShopHome.render();
   $('#find-item').placeholder=tr('Поиск по каталогу','Katalogdan qidirish');
   $('#find-item').setAttribute('aria-label',$('#find-item').placeholder);
   if(document.body.matches('.preview-mode,.preview-error')){
@@ -513,3 +516,19 @@ document.addEventListener('click',e=>{
   }
 });
 shell();
+if(editing){
+  // The same-origin editor drives this viewport. Never update the shopper's preferences.
+  document.body.inert=true;
+  window.previewHome=(blocks,cover,language,night,scrollTo)=>{
+    SHOP.home=ShopHome.clean(blocks,true);
+    if(lang!==language||dark!==night||SHOP.appearance.cover!==cover){
+      SHOP.appearance.cover=cover;lang=language;dark=night;shell();
+    }else{ShopHome.render();updateButtons()}
+    if(scrollTo===-1||scrollTo===0&&!cover)window.scrollTo(0,0);
+    else if(scrollTo!=null){
+      const selected=document.querySelector('[data-block="'+scrollTo+'"]');
+      if(selected)window.scrollTo(0,scrollY+selected.getBoundingClientRect().top-$('.nav').offsetHeight-18);
+    }
+    window.dispatchEvent(new Event('scroll'));
+  };
+}
