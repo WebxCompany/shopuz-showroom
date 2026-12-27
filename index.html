@@ -3,13 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>ShopUz · Одежда, косметика и цветы</title>
-  <meta name="description" content="Выберите платье, помаду и букет роз вместе или по отдельности. Цены в сумах, оформление заказа на русском и узбекском.">
+  <title>Market · Каталог</title>
+  <meta name="description" content="Найдите товары по названию, цвету и цене. Сохраните понравившееся и соберите корзину на русском или узбекском.">
   <meta name="theme-color" content="#fcfaf7">
   <meta name="page-type" content="product">
   <meta name="site-kind" content="other">
-  <meta property="og:title" content="ShopUz · Образ лета">
-  <meta property="og:description" content="Интерактивная демонстрация ShopUz. Посмотрите коллекцию, поверните помаду в 3D и соберите свой образ.">
+  <meta property="og:title" content="Market · Каталог">
+  <meta property="og:description" content="Откройте каталог, посмотрите фотографии, выберите размер и соберите корзину.">
   <meta property="og:type" content="website">
   <meta property="og:image" content="https://webxcompany.github.io/shopuz-showroom/share.jpg">
   <meta name="twitter:card" content="summary_large_image">
@@ -17,14 +17,16 @@
   <link rel="stylesheet" href="fonts.css">
   <link rel="stylesheet" href="shop.css">
   <link rel="stylesheet" href="motion.css">
+  <link rel="stylesheet" href="collection.css">
+  <link rel="stylesheet" href="appearance.css">
   <script>document.documentElement.classList.add("m-enter");setTimeout(()=>document.documentElement.classList.add("m-enter-done"),700)</script>
-  <script>try{const st=JSON.parse(localStorage.getItem('shop-uz-4'));if(st?.dark)document.documentElement.dataset.theme='dark';if(st?.lang==='uz')document.documentElement.lang='uz'}catch{}</script>
+  <script>try{const st=JSON.parse(localStorage.getItem(new URLSearchParams(location.search).has('preview')?'market-preview-cart':'shop-uz-4'));if(st?.dark)document.documentElement.dataset.theme='dark';if(st?.lang==='uz')document.documentElement.lang='uz'}catch{}</script>
   <meta name="robots" content="noindex, nofollow">
   <link rel="canonical" href="https://webxcompany.github.io/shopuz-showroom/">
   <meta property="og:url" content="https://webxcompany.github.io/shopuz-showroom/">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="ShopUz · Образ лета">
+  <meta property="og:image:alt" content="Market">
 </head>
 <body>
   <!-- Product / photo / plaster-rose / Garamond + Jost / nav-cards / wordmark / arrow / footer-dark -->
@@ -32,7 +34,7 @@
     <div class="wrap head">
       <a class="skip-link" href="#catalog">Перейти к товарам</a>
       <nav class="head-links"></nav>
-      <a href="#top" class="brand"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="currentColor"><path transform="rotate(0 24 24)" d="M24 21C22 17 14.6 12 24 0C33.4 12 26 17 24 21Z"/><path transform="rotate(45 24 24)" d="M24 21C22 17 14.6 12 24 0C33.4 12 26 17 24 21Z"/><path transform="rotate(90 24 24)" d="M24 21C22 17 14.6 12 24 0C33.4 12 26 17 24 21Z"/><path transform="rotate(135 24 24)" d="M24 21C22 17 14.6 12 24 0C33.4 12 26 17 24 21Z"/><path transform="rotate(180 24 24)" d="M24 21C22 17 14.6 12 24 0C33.4 12 26 17 24 21Z"/><path transform="rotate(225 24 24)" d="M24 21C22 17 14.6 12 24 0C33.4 12 26 17 24 21Z"/><path transform="rotate(270 24 24)" d="M24 21C22 17 14.6 12 24 0C33.4 12 26 17 24 21Z"/><path transform="rotate(315 24 24)" d="M24 21C22 17 14.6 12 24 0C33.4 12 26 17 24 21Z"/><circle cx="24" cy="24" r="2"/></svg><span>ShopUz</span></a>
+      <a href="#top" class="brand"><span>Market</span></a>
       <div class="tools"></div>
     </div>
     <div id="dropdown" hidden></div>
@@ -67,12 +69,16 @@
       </div>
       </div>
     </section>
+    <section id="product-page" class="wrap" tabindex="-1" hidden></section>
     <section id="catalog" tabindex="-1">
       <div class="wrap">
         <div class="catalog-head">
           <h2><span>Каталог</span><sup id="number"></sup></h2>
-          <div class="categories"></div>
           <div class="options"></div>
+        </div>
+        <div class="catalog-row">
+          <div class="categories"></div>
+          <label class="inline-search"><svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg><input type="search" id="find-item" autocomplete="off" maxlength="80"></label>
         </div>
         <div id="chosen"></div>
         <div class="products"></div>
@@ -89,7 +95,10 @@
   <svg id="icons" width="0" height="0" aria-hidden="true" style="position:absolute"></svg>
   <script src="icons.js"></script>
   <script src="catalog.js"></script>
+  <script src="appearance.js"></script>
+  <script src="inventory.js"></script>
   <script src="shop.js"></script>
+  <script src="collection.js"></script>
   <script src="stage.js" defer></script>
   <script src="film.js" defer></script>
 </body>

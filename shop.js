@@ -1,21 +1,29 @@
 'use strict';
 const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
 const root=document.documentElement, panel=$('#panel'), preview=$('#preview'), toast=$('#toast');
-const storageKey='shop-uz-4';
+const storageKey=document.body.classList.contains('preview-mode')?'market-preview-cart':'shop-uz-4';
 const old=(()=>{try{return JSON.parse(localStorage.getItem(storageKey))||{}}catch{return {}}})();
-const {items,look,categories,brand}=SHOP;
+const {items,look,categories,brand,tones={}}=SHOP;
 const username=SHOP.telegram.trim().replace(/^@/,'');
 const live=/^[a-zA-Z][a-zA-Z0-9_]{3,30}[a-zA-Z0-9]$/.test(username);
 const item=id=>items.find(p=>p.id===Number(id));
 const validLine=l=>l&&item(l.id)&&(item(l.id).sizes||['']).includes(l.size)&&Number.isInteger(l.n)&&l.n>0&&l.n<=99;
-let lines=Array.isArray(old.lines)?old.lines.filter(validLine):[];
+const stock=p=>p.stock??Infinity;
+const inStock=p=>stock(p)>0;
+const sold=()=>tr('Нет в наличии','Sotuvda yo‘q');
+let lines=[];
+for(const row of Array.isArray(old.lines)?old.lines.filter(validLine):[]){
+  const left=stock(item(row.id))-lines.reduce((s,l)=>s+(l.id===row.id?l.n:0),0);
+  if(left>0)lines.push({...row,n:Math.min(row.n,left)});
+}
 let wishes=new Set(Array.isArray(old.wishes)?old.wishes.filter(id=>item(id)):[]);
 let lang=root.lang, dark=root.dataset.theme==='dark', category='',sort='default';
 const save=()=>{try{localStorage.setItem(storageKey,JSON.stringify({lang,dark,lines,wishes:[...wishes]}))}catch{}};
 const tr=(a,b)=>lang==='uz'?b:a, local=pair=>tr(...pair);
 const icon=i=>'<svg class="icon" aria-hidden="true"><use href="#i-'+i+'"></use></svg>';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const name=p=>esc(local(p.title)),cat=k=>k?esc(local(categories[k])):tr('Все товары','Barchasi');
+const name=p=>esc(local(p.title)),cat=k=>k&&categories[k]?esc(local(categories[k])):tr('Все товары','Barchasi');
+const categoryKeys=()=>Object.keys(categories).filter(k=>items.some(p=>p.category===k));
 const count=(id)=>lines.reduce((n,l)=>n+(!id||l.id===id?l.n:0),0);
 const amount=()=>lines.reduce((n,l)=>n+l.n*item(l.id).price,0);
 const money=n=>String(n).replace(/\B(?=(\d{3})+(?!\d))/g,'\u00a0')+tr(' сум',' so‘m');
@@ -28,14 +36,16 @@ const lookTitle=()=>tr('Образ лета','Yozgi obraz'),lookButton=()=>tr('�
 const control=(act,i,title,props='',cls='')=>'<button type="button" class="ico '+cls+'" data-act="'+act+'" aria-label="'+title+'" title="'+title+'" '+props+'>'+icon(i)+'</button>';
 const button=(act,label,cls='nav-link',attrs='')=>'<button type="button" class="'+cls+'" data-act="'+act+'" '+attrs+'>'+label+'</button>';
 const primary=(act,label,ic='arrow-right')=>button(act,label+(ic?icon(ic):''),'btn');
-const image=(p,lazy=false,thumbnail=false)=>'<img '+(thumbnail?('srcset="images/small/'+esc(p.image)+' 376w, images/'+esc(p.image)+' 555w" sizes="(max-width:760px) 46vw, (max-width:980px) 30vw, 23vw" '):'')+'src="images/'+esc(p.image)+'" alt="'+name(p)+'" width="555" height="695" '+(lazy?'loading="lazy"':'')+'>';
+const imageURL=file=>file.startsWith('data:')?file:typeof embedded==='object'?embedded[file]:'images/'+file;
+const image=(p,lazy=false,thumbnail=false)=>'<img '+(thumbnail&&/^\d+\.webp$/.test(p.image)&&typeof embedded==='undefined'?('srcset="images/small/'+esc(p.image)+' 376w, images/'+esc(p.image)+' 555w" sizes="(max-width:760px) 46vw, (max-width:980px) 30vw, 23vw" '):'')+'src="'+esc(imageURL(p.image))+'" alt="'+name(p)+'" width="555" height="695" '+(lazy?'loading="lazy"':'')+'>';
 const langSwitch=()=>'<div class="lang">'+['ru','uz'].map(l=>'<button type="button" data-lang="'+l+'" lang="'+l+'" aria-pressed="'+(l===lang)+'" aria-label="'+(l==='ru'?'Русский':'O‘zbekcha')+'">'+l.toUpperCase()+'</button>').join('<span aria-hidden="true">/</span>')+'</div>';
 const minus=Math.min(...items.map(p=>p.price)),max=Math.max(...items.map(p=>p.price));
-const defaults=()=>({low:'',high:'',sizes:[]});
+const defaults=()=>({low:'',high:'',sizes:[],tones:[],available:false});
+let query='';
 let applied=defaults(),pending=defaults(),phrase='',view='',active=null,selected='',picked=new Set(),lookSize={};
 let shopper={person:'',tel:''},source=null,origin=null,prevFocus='',timer;
 const byAct=act=>$('[data-act="'+act+'"]');
-const isChosen=(f=applied)=>Boolean(f.low||f.high||f.sizes.length);
+const isChosen=(f=applied)=>Boolean(f.low||f.high||f.sizes.length||f.tones.length||f.available);
 const loveLabel=p=>(wishes.has(p.id)?tr('Убрать из избранного','Sevimlilardan olib tashlash'):tr('В избранное','Sevimlilarga qo‘shish'))+' · '+name(p);
 const heart=p=>control('love','heart',loveLabel(p),'data-id="'+p.id+'" aria-pressed="'+wishes.has(p.id)+'"','love');
 const logo=()=>$('.head .brand').outerHTML;
@@ -43,7 +53,7 @@ function shell(){
   root.lang=lang;
   root.dataset.theme=dark?'dark':'light';
   $('meta[name="theme-color"]').content=dark?'#181a19':'#fcfaf7';
-  document.title=brand+' · '+tr('Одежда, косметика и цветы','Kiyim, kosmetika va gullar');
+  document.title=brand+' · '+catalog();
   $('.skip-link').textContent=tr('Перейти к товарам','Mahsulotlarga o‘tish');
   $('.brand span').textContent=brand;
   $('.head-links').innerHTML=control('mobile','menu',tr('Меню','Menyu'),'aria-haspopup="dialog"','only-small')+
@@ -57,6 +67,14 @@ function shell(){
   window.filmShop?.translate();
   $('#catalog h2 span').textContent=catalog();
   $('.foot').innerHTML=logo()+'<div class="foot-links">'+button('jump',catalog())+button('help',help())+button('wishes',fav())+button('cart',bag())+'</div>'+langSwitch()+'<a class="ico" href="#top" aria-label="'+tr('Наверх','Yuqoriga')+'">'+icon('arrow-up')+'</a>';
+  window.ShopAppearance?.apply(SHOP);
+  $('#find-item').placeholder=tr('Поиск по каталогу','Katalogdan qidirish');
+  $('#find-item').setAttribute('aria-label',$('#find-item').placeholder);
+  if(document.body.matches('.preview-mode,.preview-error')){
+    let strip=$('#sandbox');
+    if(!strip){strip=document.createElement('a');strip.id='sandbox';strip.href='admin/';document.body.prepend(strip)}
+    strip.textContent=document.body.matches('.preview-error')?'Не удалось открыть копию · В панель':tr('Предпросмотр  ·  Вернуться в панель','Ko‘rib chiqish  ·  Panelga qaytish');
+  }
   renderGrid();
 }
 function updateButtons(){
@@ -70,50 +88,61 @@ function updateButtons(){
   for(const b of $$('.add')){
     const p=item(b.dataset.id),n=count(p.id);
     b.innerHTML=n?icon('check')+n:icon('plus');
+    b.disabled=!inStock(p);
     b.classList.toggle('has',!!n);
-    b.setAttribute('aria-label',(p.sizes?sizeHint():addText())+' · '+name(p)+(n?' · '+n:''));
+    b.setAttribute('aria-label',(!inStock(p)?sold():p.sizes?sizeHint():addText())+' · '+local(p.title)+(n?' · '+n:''));
   }
   for(const b of $$('.love')){
     const p=item(b.dataset.id);
     b.setAttribute('aria-pressed',wishes.has(p.id));
     b.setAttribute('aria-label',loveLabel(p));b.title=loveLabel(p);
   }
-  save();
+  save();window.productPage?.update();
 }
 function menuCards(){
-  return ['',...Object.keys(categories)].map((key,i)=>{
+  return ['',...categoryKeys()].map((key,i)=>{
     const p=(key?items.find(p=>p.category===key):item(4))||items[0];
     return button('jump',image(p)+'<span>'+cat(key)+icon('arrow-up-right')+'</span>','menu-card','data-category="'+key+'"');
   }).join('');
 }
+const sku=p=>'M-'+String(p.id).padStart(4,'0');
+const matchesQuery=(p,q)=>{
+  const text=norm([...p.title,...categories[p.category],...(tones[p.tone]||[]).slice(0,2),sku(p),...(p.sizes||[])].join(' '));
+  return norm(q).split(/\s+/).every(word=>text.includes(word));
+};
+const swatch=k=>tones[k]?'<i class="swatch" style="--tone:'+tones[k][2]+'"></i>'+esc(local(tones[k])):'';
 function subset(f){
-  return items.filter(p=>(!category||p.category===category)&&(!f.low||p.price>=+f.low)&&(!f.high||p.price<=+f.high)&&(!f.sizes.length||p.sizes?.some(s=>f.sizes.includes(s))))
-     .sort((a,b)=>sort==='asc'?a.price-b.price:sort==='desc'?b.price-a.price:0);
+  return items.filter(p=>(!category||p.category===category)&&(!f.low||p.price>=+f.low)&&(!f.high||p.price<=+f.high)&&(!f.sizes.length||p.sizes?.some(s=>f.sizes.includes(s)))&&(!f.tones.length||f.tones.includes(p.tone))&&(!f.available||inStock(p))&&(!query||matchesQuery(p,query)))
+     .sort((a,b)=>sort==='asc'?a.price-b.price:sort==='desc'?b.price-a.price:sort==='name'?local(a.title).localeCompare(local(b.title),lang):0);
 }
 function tile(p,i){
   const id='data-id="'+p.id+'"';
-  return '<article class="tile">'+button('details',image(p,i>=2,true),'tile-pic',id+' aria-label="'+name(p)+'"')+heart(p)+
+  const href=' href="#product/'+p.id+'" data-act="details" '+id;
+  const desc=inStock(p)?swatch(p.tone):sold();
+  return '<article class="tile"><a class="tile-pic"'+href+' aria-label="'+name(p)+'">'+image(p,i>=2,true)+'</a>'+heart(p)+
     (p.id===2?button('spin','<span aria-hidden="true">◇</span> 3D','spin-link',id+' aria-label="'+tr('Рассмотреть помаду в 3D','Lab bo‘yog‘ini 3D ko‘rinishda ko‘rish')+'"'):'')+
-    '<div class="caption"><div><h3>'+button('details',name(p),'',id)+'</h3><div class="price">'+money(p.price)+'</div></div>'+
+    '<div class="caption"><div><h3><a'+href+'>'+name(p)+'</a></h3><div class="tile-attrs">'+desc+'</div><div class="price">'+money(p.price)+'</div></div>'+
     control('quick','plus',addText(),id,'add')+'</div></article>';
 }
 function renderGrid(){
   const list=subset(applied);
   $('#number').textContent=list.length;
-  $('.categories').innerHTML=['',...Object.keys(categories)].map(k=>button('category',cat(k),'tab','aria-pressed="'+(category===k)+'" data-category="'+k+'"')).join('');
-  const orders={default:tr('По умолчанию','Odatiy tartib'),asc:tr('Сначала дешевле','Avval arzonlari'),desc:tr('Сначала дороже','Avval qimmatlari')};
+  $('.categories').innerHTML=['',...categoryKeys()].map(k=>button('category',cat(k),'tab','aria-pressed="'+(category===k)+'" data-category="'+k+'"')).join('');
+  const orders={default:tr('По умолчанию','Odatiy tartib'),asc:tr('Сначала дешевле','Avval arzonlari'),desc:tr('Сначала дороже','Avval qimmatlari'),name:tr('По названию','Nomi bo‘yicha')};
   $('.options').innerHTML=control('search','search',search(),'','only-small')+control('wishes','heart',fav(),'','only-small')+button('filters',icon('sliders-horizontal')+'<span>'+filters()+'</span>','nav-link'+(isChosen()?' active':''),'aria-label="'+filters()+'"')+
     '<label class="sort">'+icon('chevron-down')+icon('arrow-down-up')+
     '<select aria-label="'+tr('Сортировка','Saralash')+'">'+Object.keys(orders).map(k=>'<option value="'+k+'" '+(sort===k?'selected':'')+'>'+orders[k]+'</option>').join('')+'</select></label>';
-  const entries=[...(applied.low?[[tr('От ','Dan · ')+money(applied.low),'low']]:[]),...(applied.high?[[tr('До ','Gacha · ')+money(applied.high),'high']]:[]),...applied.sizes.map(s=>[s,s])];
+  const entries=[...(applied.low?[[tr('От ','Dan · ')+money(applied.low),'low']]:[]),...(applied.high?[[tr('До ','Gacha · ')+money(applied.high),'high']]:[]),
+    ...applied.sizes.map(s=>[esc(s),'size:'+s]),...applied.tones.map(k=>[swatch(k),'tone:'+k]),...(applied.available?[[tr('В наличии','Sotuvda bor'),'available']]:[])];
+  $('#find-item').value=query;
   $('#chosen').innerHTML=entries.map(([v,k])=>button('clear-one',v+icon('x'),'','data-value="'+esc(k)+'"')).join('')+(entries.length?button('reset',tr('Сбросить все','Tozalash'),'under'):'');
-  $('.products').innerHTML=list.map(tile).join('');
+  $('#catalog .products').innerHTML=list.map(tile).join('');
   $('#empty').hidden=!!list.length;
   if(!list.length)$('#empty').innerHTML=empty('sliders-horizontal',tr('Нет подходящих товаров','Mos mahsulot topilmadi'),tr('Попробуйте другой размер или диапазон цен.','Boshqa o‘lcham yoki narx oralig‘ini tanlang.'),primary('reset',tr('Сбросить фильтры','Filtrlarni tozalash')));
   updateButtons();
 }
 function showCatalog(key=''){
-  category=key;applied=defaults();dismiss();renderGrid();$('#catalog').focus({preventScroll:true});$('#catalog').scrollIntoView();
+  category=categoryKeys().includes(key)?key:'';query='';applied=defaults();dismiss();renderGrid();window.productPage.catalog();
 }
 function empty(i,title,hint,cta){
   return '<div class="blank">'+icon(i)+'<p class="display">'+title+'</p><p>'+hint+'</p>'+cta+'</div>';
@@ -145,7 +174,7 @@ function show(next,keep=false){
   switch(view){
     case 'mobile':
       title=tr('Меню','Menyu');
-      body='<div class="mobile-links">'+menuCards()+'</div><div class="mobile-extra">'+button('look',lookTitle()+icon('arrow-up-right'))+button('help',help()+icon('chevron-right'))+button('theme',(dark?tr('Светлая тема','Yorug‘ mavzu'):tr('Тёмная тема','Qorong‘i mavzu'))+icon(dark?'sun':'moon'))+'</div>';break;
+      body='<div class="mobile-links">'+menuCards()+'</div><div class="mobile-extra">'+button('search',search()+icon('search'))+button('wishes',fav()+icon('heart'))+button('look',lookTitle()+icon('arrow-up-right'))+button('help',help()+icon('chevron-right'))+button('theme',(dark?tr('Светлая тема','Yorug‘ mavzu'):tr('Тёмная тема','Qorong‘i mavzu'))+icon(dark?'sun':'moon'))+'</div>';break;
     case 'help':
       title=help();
       body=helpContent();actions=emptyCTA();break;
@@ -190,11 +219,11 @@ function show(next,keep=false){
 
 function helpContent(){
   const rows=tr([
-    ['Выберите товары','Добавляйте товары по одному или соберите весь образ с главной страницы. Для одежды и обуви выберите размер.'],
+    ['Выберите товары','Откройте карточку товара. Если есть размеры, выберите подходящий и добавьте товар в корзину.'],
     ['Проверьте корзину','Измените количество, укажите имя и номер телефона. В итог входят только товары.'],
     ['Подтвердите в Telegram',live?'Откройте чат и нажмите «Отправить». Условия доставки и оплаты уточните у магазина.':'Сейчас доступна проверка заказа. Аккаунт магазина пока не подключён, сообщение можно скопировать.']
   ],[
-    ['Mahsulotlarni tanlang','Mahsulotlarni bittadan qo‘shing yoki bosh sahifadagi obrazni yig‘ing. Kiyim va poyabzal uchun o‘lchamni tanlang.'],
+    ['Mahsulotlarni tanlang','Mahsulot sahifasini oching. O‘lchamlar bo‘lsa, mosini tanlang va mahsulotni savatga qo‘shing.'],
     ['Savatni tekshiring','Mahsulotlar sonini belgilang, ism va telefon raqamingizni kiriting. Jami summaga faqat mahsulotlar narxi kiradi.'],
     ['Telegramda tasdiqlang',live?'Suhbatni ochib, «Yuborish» tugmasini bosing. Yetkazib berish va to‘lov shartlarini do‘kondan so‘rang.':'Hozir buyurtmani tekshirish mumkin. Do‘konning Telegram hisobi hali ulanmagan. Xabarni nusxalashingiz mumkin.']
   ]);
@@ -210,7 +239,7 @@ function detail(){
 }
 function lookContent(){
   return '<p class="muted">'+tr('Оставьте в подборке то, что хотите купить.','To‘plamda sotib olmoqchi bo‘lganlaringizni qoldiring.')+'</p>'+
-    look.map(item).filter(Boolean).map(p=>'<div class="look-item" data-product="'+p.id+'"><div class="look-row">'+
+    look.map(item).filter(p=>p&&inStock(p)).map(p=>'<div class="look-item" data-product="'+p.id+'"><div class="look-row">'+
       button('pick',image(p)+'<span class="spacer">'+name(p)+'<span class="price">'+money(p.price)+'</span></span><i class="box">'+icon('check')+'</i>','','data-id="'+p.id+'" aria-pressed="'+picked.has(p.id)+'"')+'</div>'+
       (picked.has(p.id)?sizes(p,lookSize[p.id]):'')+'</div>').join('')+'<p class="error" id="look-error" hidden role="alert"></p>';
 }
@@ -221,8 +250,8 @@ function lookTotal(){
 }
 function validateSize(p,size){
   if(!p.sizes||size)return true;
-  $('#error-'+p.id).hidden=false;
-  $('[data-act="size"][data-id="'+p.id+'"]').focus();return false;
+  panel.querySelector('#error-'+p.id).hidden=false;
+  panel.querySelector('[data-act="size"][data-id="'+p.id+'"]').focus();return false;
 }
 function result(p,canRemove){
   const detailButton=button('details',image(p)+'<span class="spacer">'+name(p)+'<span class="price">'+money(p.price)+'</span></span>'+(canRemove?'':icon('chevron-right')),'go','data-id="'+p.id+'"');
@@ -233,19 +262,18 @@ function searchContent(){
 }
 const norm=v=>v.toLowerCase().replace(/ё/g,'е').replace(/['’‘ʻʼ`]/g,'').trim();
 function results(){
-  const q=norm(phrase).split(/\s+/);
-  const hits=items.filter(p=>{
-    const text=norm([...p.title,...categories[p.category],...(p.sizes||[])].join(' '));
-    return q.every(word=>text.includes(word));
-  });
+  const hits=items.filter(p=>matchesQuery(p,phrase));
   $('#results').innerHTML=hits.length?hits.map(p=>result(p,false)).join(''):empty('search',tr('Ничего не нашлось','Hech narsa topilmadi'),tr('Попробуйте другое название или категорию.','Boshqa nom yoki toifani kiriting.'),button('erase',tr('Очистить поиск','Qidiruvni tozalash'),'under'));
 }
 function filterContent(){
   const options=[...new Set(items.filter(p=>!category||p.category===category).flatMap(p=>p.sizes||[]))];
+  const colors=Object.keys(tones).filter(k=>items.some(p=>p.tone===k&&(!category||p.category===category)));
   return '<fieldset><legend>'+tr('Цена, сум','Narx, so‘m')+'</legend><div class="checks">'+['low','high'].map((k,i)=>'<label class="spacer">'+(i?tr('До','Gacha'):tr('От','Dan'))+
     '<input id="'+k+'" type="text" inputmode="numeric" maxlength="12" value="'+esc(pending[k])+'" placeholder="'+(i?max:minus)+'"></label>').join('')+
     '</div><p class="error" id="range-error" role="alert" hidden>'+tr('Минимальная цена выше максимальной.','Eng past narx eng yuqori narxdan katta.')+'</p></fieldset>'+
-    (options.length?'<fieldset class="size"><legend>'+sizeText()+'</legend><div class="checks">'+options.map(s=>button('size-filter',esc(s),'option','aria-pressed="'+pending.sizes.includes(s)+'" data-size="'+esc(s)+'"')).join('')+'</div></fieldset>':'');
+    (options.length?'<fieldset class="size"><legend>'+sizeText()+'</legend><div class="checks">'+options.map(s=>button('size-filter',esc(s),'option','aria-pressed="'+pending.sizes.includes(s)+'" data-size="'+esc(s)+'"')).join('')+'</div></fieldset>':'')+
+    (colors.length?'<fieldset class="size"><legend>'+tr('Цвет','Rang')+'</legend><div class="checks">'+colors.map(k=>button('color-filter',swatch(k),'option','aria-pressed="'+pending.tones.includes(k)+'" data-value="'+k+'"')).join('')+'</div></fieldset>':'')+
+    '<label class="available-filter"><input type="checkbox" id="available" '+(pending.available?'checked':'')+'>'+tr('Только в наличии','Faqat sotuvdagilar')+'</label>';
 }
 function filterCount(){
   const bad=pending.low&&pending.high&&+pending.low>+pending.high;
@@ -254,10 +282,12 @@ function filterCount(){
 }
 function put(batch){
   const trial=lines.map(l=>({...l}));
-  for(const {id,size} of batch){
+  for(const {id,size,n=1} of batch){
     const row=trial.find(l=>l.id===id&&l.size===size);
-    if(row&&row.n>=99){ show('cart');$('#limit').hidden=false;return }
-    if(row)row.n++;else trial.push({id,size,n:1});
+    if((row?.n||0)+n>99||trial.reduce((s,l)=>s+(l.id===id?l.n:0),0)+n>stock(item(id))){
+      show('cart');$('#limit').hidden=false;return
+    }
+    if(row)row.n+=n;else trial.push({id,size,n});
   }
   lines=trial;updateButtons();window.filmShop?.added(batch[0].id);
   if(view==='look'&&panel.open){show('cart');return}
@@ -265,12 +295,12 @@ function put(batch){
   notify(tr('В корзине','Savatda')+' · '+money(amount()),'cart',bag());
 }
 function cartContent(){
-  if(!lines.length)return empty('shopping-bag',tr('Корзина пока пуста','Savat hozircha bo‘sh'),tr('Выберите товары в каталоге или соберите образ с главной.','Katalogdan mahsulot tanlang yoki bosh sahifadan obraz yig‘ing.'),emptyCTA());
-  return '<p class="error" hidden id="limit">'+tr('В одной позиции может быть до 99 штук.','Bitta mahsulotdan 99 tagacha tanlash mumkin.')+'</p>'+lines.map(({id,n,size},i)=>{
+  if(!lines.length)return empty('shopping-bag',tr('Корзина пока пуста','Savat hozircha bo‘sh'),tr('Выберите товары в каталоге.','Katalogdan mahsulot tanlang.'),emptyCTA());
+  return '<p class="error" hidden id="limit">'+tr('Достигнут лимит или закончилось доступное количество.','Mavjud miqdor yoki limitga yetildi.')+'</p>'+lines.map(({id,n,size},i)=>{
     const p=item(id),attrs='data-line="'+i+'"',which=' · '+name(p)+' '+esc(size);
     return '<div class="line">'+image(p)+'<div class="spacer"><div class="labels"><h3>'+name(p)+'</h3>'+control('remove','x',tr('Удалить','O‘chirish')+which,attrs)+'</div>'+
       '<div class="meta">'+(size?'<label class="change-size">'+sizeText()+'<select aria-label="'+sizeText()+' · '+name(p)+'" data-variant="'+i+'">'+p.sizes.map(s=>'<option '+(s===size?'selected':'')+'>'+esc(s)+'</option>').join('')+'</select>'+icon('chevron-down')+'</label> · ':'')+money(p.price)+tr(' / шт.',' / dona')+'</div>'+
-      '<div class="price-line"><div class="step">'+control('dec','minus',tr('Убавить','Kamaytirish')+which,attrs)+'<span>'+n+'</span>'+control('inc','plus',tr('Добавить','Ko‘paytirish')+which,attrs+(n>=99?' disabled':''))+'</div><span class="price">'+money(n*p.price)+'</span></div></div></div>';
+      '<div class="price-line"><div class="step">'+control('dec','minus',tr('Убавить','Kamaytirish')+which,attrs)+'<span>'+n+'</span>'+control('inc','plus',tr('Добавить','Ko‘paytirish')+which,attrs+(n>=99||count(id)>=stock(p)?' disabled':''))+'</div><span class="price">'+money(n*p.price)+'</span></div></div></div>';
   }).join('');
 }
 const totalLabel=()=>tr('Итого','Jami');
@@ -351,6 +381,8 @@ document.addEventListener('change',e=>{
 });
 document.addEventListener('input',e=>{
   const field=e.target,k=field.id;
+  if(k==='find-item'){query=field.value;renderGrid()}
+  if(k==='available'){pending.available=field.checked;filterCount()}
   if(k==='query'){phrase=field.value;results()}
   if(k==='low'||k==='high'){field.value=field.value.replace(/\D/g,'');pending[k]=field.value;filterCount()}
   if(k==='person'||k==='tel'){
@@ -367,6 +399,7 @@ document.addEventListener('submit',e=>{
 });
 function switchLanguage(l){
   lang=l;save();shell();
+  window.productPage?.translate();
   if(panel.open)show(view,true);
   (panel.open?panel:document).querySelector('[data-lang="'+lang+'"]')?.focus({preventScroll:true});
 }
@@ -375,7 +408,11 @@ function focusAgain(selector){
   if(button&&!button.disabled)button.focus({preventScroll:true});
 }
 document.addEventListener('click',e=>{
-  const b=e.target.closest('button');
+  const b=e.target.closest('button,a[data-act]');
+  if(b?.tagName==='A'){
+    if(e.ctrlKey||e.shiftKey||e.metaKey||e.altKey||e.button!==0)return;
+    e.preventDefault();
+  }
   if(!e.target.closest('#dropdown,[data-act=menu]'))shutMenu();
   if(!b)return;
   if(!panel.open)prevFocus=b;
@@ -397,14 +434,15 @@ document.addEventListener('click',e=>{
       dark=!dark;save();
       root.dataset.theme=dark?'dark':'light';
       $('meta[name="theme-color"]').content=dark?'#181a19':'#fcfaf7';
+      window.ShopAppearance?.apply(SHOP);
       const text=dark?tr('Светлая тема','Yorug‘ mavzu'):tr('Тёмная тема','Qorong‘i mavzu');
       for(const btn of $$('.head [data-act=theme]')){btn.innerHTML=icon(dark?'sun':'moon');btn.title=text;btn.setAttribute('aria-label',text);}
       if(panel.open){show(view,true);focusAgain('#panel [data-act=theme]')}
       break;
     case 'jump':showCatalog(key);break;
-    case 'continue':dismiss();if($('#catalog').getBoundingClientRect().top>innerHeight*.45)$('#catalog').scrollIntoView();break;
+    case 'continue':dismiss();window.productPage.catalog();break;
     case 'category':
-      category=key;applied.sizes=[];renderGrid();window.filmShop?.revealGrid();
+      category=key;applied.sizes=[];applied.tones=[];renderGrid();window.filmShop?.revealGrid();
       focusAgain('.tab[aria-pressed=true]');break;
     case 'love':
       if(wishes.has(id))wishes.delete(id);else wishes.add(id);
@@ -415,23 +453,28 @@ document.addEventListener('click',e=>{
     case 'search':phrase='';show('search');break;
     case 'erase':phrase='';$('#query').value='';results();$('#query').focus();break;
     case 'look':
-      picked=new Set(look.filter(item));lookSize={};show('look');break;
+      picked=new Set(look.filter(i=>item(i)&&inStock(item(i))));
+      if(!picked.size){showCatalog();break}
+      lookSize={};show('look');break;
     case 'pick':
       if(picked.has(id))picked.delete(id);else picked.add(id);
       show('look',true);focusAgain('[data-act=pick][data-id="'+id+'"]');break;
     case 'add-look':
       if(picked.size&&[...picked].every(id=>validateSize(item(id),lookSize[id])))put(look.filter(id=>picked.has(id)).map(id=>({id,size:lookSize[id]||''})));break;
-    case 'spin':case 'quick':case 'details':
+    case 'details':case 'spin':
+      window.productPage.open(id,act==='spin');break;
+    case 'quick':
       if(act==='quick'&&!item(id).sizes){put([{id,size:''}]);break}
+      if(!$('#product-page').hidden){window.productPage.open(id);break}
       source=panel.open?view:null;
       active=item(id);selected='';
       if(applied.sizes.length===1&&active.sizes?.includes(applied.sizes[0]))selected=applied.sizes[0];
-      show('product');if(act==='spin')window.filmShop?.inspect();break;
+      show('product');break;
     case 'zoom':
       preview.innerHTML=image(active)+closeBtn();preview.setAttribute('aria-label',name(active));preview.showModal();break;
     case 'size':
       if(view==='look')lookSize[id]=size;else selected=size;
-      $('#error-'+id).hidden=true;
+      panel.querySelector('#error-'+id).hidden=true;
       for(const el of b.parentNode.children)el.setAttribute('aria-pressed',el===b);
       break;
     case 'add':if(validateSize(active,selected))put([{id:active.id,size:selected}]);break;
@@ -441,16 +484,21 @@ document.addEventListener('click',e=>{
       else row.n=Math.min(99,row.n+(act==='inc'?1:-1));
       updateButtons();show('cart',true);focusAgain('[data-act="'+act+'"][data-line="'+Math.min(+line,lines.length-1)+'"]');break;
     }
-    case 'filters':pending={...applied,sizes:[...applied.sizes]};show('filters');break;
+    case 'filters':pending={...applied,sizes:[...applied.sizes],tones:[...applied.tones]};show('filters');break;
+    case 'color-filter':
+      if(pending.tones.includes(value))pending.tones=pending.tones.filter(k=>k!==value);else pending.tones.push(value);
+      b.setAttribute('aria-pressed',pending.tones.includes(value));filterCount();break;
     case 'size-filter':
       if(pending.sizes.includes(size))pending.sizes=pending.sizes.filter(s=>s!==size);else pending.sizes.push(size);
       b.setAttribute('aria-pressed',pending.sizes.includes(size));filterCount();break;
     case 'reset-filters':pending=defaults();show('filters');break;
     case 'apply':applied=pending;dismiss();renderGrid();$('#catalog').scrollIntoView();focusAgain('[data-act=filters]');break;
     case 'clear-one':
-      if(value==='low'||value==='high')applied[value]='';else applied.sizes=applied.sizes.filter(s=>s!==value);
+      if(value.startsWith('tone:'))applied.tones=applied.tones.filter(k=>k!==value.slice(5));
+      else if(value.startsWith('size:'))applied.sizes=applied.sizes.filter(s=>s!==value.slice(5));
+      else applied[value]=defaults()[value];
       renderGrid();focusAgain('[data-act=filters]');break;
-    case 'reset':applied=defaults();renderGrid();focusAgain('[data-act=filters]');break;
+    case 'reset':applied=defaults();query='';renderGrid();focusAgain('[data-act=filters]');break;
     case 'copy':copyOrder();break;
     case 'telegram':
       if(live){

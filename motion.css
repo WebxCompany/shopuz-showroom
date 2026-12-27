@@ -1,4 +1,4 @@
-/* ShopUz, three chapters */
+/* Three cover scenes */
 .nav{margin-bottom:calc(0px - var(--nav));transition:background .34s,color .34s,box-shadow .3s}
 .nav.over-film{background:transparent;color:#fff;box-shadow:0 1px 0 #fff3}
 .over-film .brand svg,.over-film .lang button[aria-pressed=true]{color:white}

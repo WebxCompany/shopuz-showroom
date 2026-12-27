@@ -1,19 +1,13 @@
 :root{
-  --p-bg:#f6f0eb; --p-surface:#ebe0d9; --p-ink:#2c2325; --p-muted:#6a5d5e;
-  --p-accent:#9a3c4c; --p-accent-ink:#ffffff; --p-action:#9a3c4c; --p-action-ink:#ffffff;
-  --p-inv-bg:#2c2325; --p-inv-surface:#382f31; --p-inv-ink:#f6f0eb; --p-inv-muted:#a39b99;
-  --p-inv-accent:#f6f0eb; --p-inv-accent-ink:#2c2325; --p-inv-action:#f6f0eb; --p-inv-action-ink:#2c2325;
-  --font-display:"EB Garamond",Georgia,serif;
-  --font-text:"Jost",system-ui,sans-serif;
-  --display-weight:400; --display-tracking:-.012em; --display-tracking-xl:-.018em; --ly-scale:1.12;
-  --bg:#fcfaf7; --paper:#fff; --ink:#24221f; --muted:#6d6661; --line:#dfdcd6;
-  --soft:#f3eee9; --accent:var(--p-accent); --action:#222522; --label:#fff; --error:#a02036;
+  --p-accent:#24574d; --font-display:"Jost",system-ui,sans-serif; --font-text:var(--font-display);
+  --display-weight:550; --bg:#fff; --paper:#fff; --ink:#1d2224; --muted:#61676a; --line:#dedfe1;
+  --soft:#f3f4f4; --accent:var(--p-accent); --action:var(--p-accent); --label:#fff; --error:#a02036;
   --gutter:clamp(24px,4.7vw,100px); --gap:clamp(16px,1.52vw,28px); --nav:80px;
-  --ease:cubic-bezier(.16,.78,.28,1); --r:6px; color-scheme:light;
+  --ease:cubic-bezier(.16,.78,.28,1); --r:8px; color-scheme:light;
 }
 :root[data-theme=dark]{
-  color-scheme:dark; --bg:#181a19; --paper:#212321; --ink:#fff9f0; --muted:#c3bdb5; --line:#414240;
-  --soft:#30322e; --accent:#f4a6aa; --action:#faefe2; --label:#211c18; --error:#ffb1ac;
+  color-scheme:dark; --bg:#171a1c; --paper:#242729; --ink:#fbfbfb; --muted:#bec2c5; --line:#474a4d;
+  --soft:#303235; --accent:#8fc6bd; --error:#ffb1ac;
 }
 *{box-sizing:border-box}
 html{scroll-behavior:smooth; scroll-padding-top:var(--nav); background:var(--bg); color:var(--ink); font:400 16px/1.42 var(--font-text); -webkit-text-size-adjust:100%}
@@ -48,9 +42,6 @@ h3{font-size:17px;font-weight:450}
 .head{position:relative;display:grid;grid-template-columns:1fr auto 1fr;height:var(--nav);align-items:center}
 .head-links{gap:clamp(22px,2.4vw,48px)}
 .head-links button,.categories button,.options button,.sort{font-size:16px;white-space:nowrap;line-height:1.2}
-.brand{font-family:var(--font-display);font-size:42px;font-weight:550;letter-spacing:-.065em;gap:9px;white-space:nowrap}
-.brand svg{height:34px;width:34px;color:var(--accent);transition:transform .6s var(--ease)}
-.brand span{padding:0 3px 4px 0}
 .tools{justify-self:end;gap:4px}
 .lang button{font-size:14px;font-weight:500;color:var(--muted);padding:0 7px;min-width:36px}
 .lang button[aria-pressed=true]{color:var(--ink);font-weight:650}
@@ -122,8 +113,6 @@ h2{font-size:clamp(43px,4vw,72px);letter-spacing:-.045em}
 .add.has .icon{width:15px}
 .closing{background:#1d2422;color:#fff9f0}
 .foot{padding:52px 0;gap:28px;flex-wrap:wrap}
-.foot .brand{font-size:54px}
-.foot .brand svg{color:#f8b5a8}
 .foot-links{gap:32px}
 .foot .lang button{color:#bbb}
 .foot .lang button[aria-pressed=true]{color:#fff}
@@ -240,9 +229,7 @@ input::placeholder{color:var(--muted);opacity:.86}
 @media(hover:hover){
   .nav-link:hover:after,.tab:hover:after{transform:none}
   .under:hover:after{transform:scaleX(.65)}
-  .brand:hover svg{transform:rotate(45deg)}
-  .btn:hover{transform:translateY(-2px);background:#833745;color:#fff}
-  .hero-cta:hover{background:#fff;color:#8f3346}
+  .btn:hover{transform:translateY(-2px)}
   .btn:hover .icon{transform:translateX(4px)}
   .tile-pic:hover img{transform:scale(1.03)}
   .tile-pic:hover,.menu-card:hover{transform:translateY(-2px)}
@@ -259,8 +246,6 @@ input::placeholder{color:var(--muted);opacity:.86}
   :root{--gutter:3.75vw;--nav:74px}
   .head-links{gap:18px}
   .head-links button{font-size:15px}
-  .brand{font-size:38px}
-  .brand svg{width:30px}
   .tools{gap:0}
   .vr{margin:0 4px}
   .options{gap:16px}
@@ -300,8 +285,6 @@ input::placeholder{color:var(--muted);opacity:.86}
 }
 @media(max-width:760px){
   :root{--gutter:20px;--gap:14px}
-  .head .brand{font-size:34px;gap:5px}
-  .head .brand svg{width:26px;height:26px}
   .hero{height:46vw;min-height:312px}
   .hero .lead{max-width:255px;font-size:16px}
   .hero-cta{margin-top:20px}
@@ -317,8 +300,6 @@ input::placeholder{color:var(--muted);opacity:.86}
 @media(max-width:640px){
   :root{--gutter:16px;--gap:12px;--nav:62px}
   .head-links{gap:0}
-  .head .brand{font-size:32px;gap:5px}
-  .head .brand svg{width:24px}
   .head .theme{display:none}
   .head .icon{width:21px}
   .head{grid-template-columns:1fr auto 1.2fr}
@@ -354,8 +335,6 @@ input::placeholder{color:var(--muted);opacity:.86}
   .love .icon{width:19px}
   .price{font-size:15px}
   .foot{padding:34px 0;gap:14px}
-  .foot .brand{font-size:34px}
-  .foot .brand svg{width:28px}
   .foot-links{font-size:15px;justify-content:space-between;gap:8px}
   #panel{--pad:20px;width:min(100%,480px)}
   .pane-body{padding-top:18px}
@@ -380,14 +359,11 @@ input::placeholder{color:var(--muted);opacity:.86}
 }
 @media(max-width:369px){
   :root{--gutter:12px;--gap:10px}
-  .head .brand{font-size:26px}
   .head{grid-template-columns:80px minmax(0,1fr) auto}
-  .head .brand{gap:4px}
   .head .lang button{font-size:13px;min-width:29px;padding:0 4px}
   .options button,.options .sort,.options .sort select{min-width:40px;width:40px}
   .sort .icon{right:9px}
   .catalog-head h2{font-size:35px}
-  .head .brand svg{width:20px}
   .categories{gap:0;justify-content:space-between}
   .categories button{font-size:14px}
   .caption h3 button{font-size:15px}
@@ -401,8 +377,6 @@ input::placeholder{color:var(--muted);opacity:.86}
   .meta{font-size:14px}
   .foot-links{display:grid;grid-template-columns:1fr 1fr}
   .foot-links button{justify-content:start}
-  .foot .brand{font-size:30px}
-  .foot .brand svg{width:22px}
   .checks{gap:6px}
   .price-line .price{font-size:14px}
   .pane-end .btn{padding-inline:10px}

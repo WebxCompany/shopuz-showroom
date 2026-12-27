@@ -25,11 +25,11 @@ function playLabel(){
 function translate(){
  const index=activeScene,p=item(index+1);
  const copy=tr([
-   ['Выбор '+brand,'Образ','лета','Летнее платье, помада и 11 роз',lookButton()],
+   ['Подборка','Образ','лета','Летнее платье, помада и 11 роз',lookButton()],
    ['Косметика','Цвет','коралла','Помада с тёплым коралловым оттенком','Смотреть помаду'],
    ['Цветы','Садовые','розы','Одиннадцать роз в нежных оттенках','Выбрать букет']
  ],[
-   [brand+' tanlovi','Yozgi','obraz','Yozgi ko‘ylak, lab bo‘yog‘i va 11 ta atirgul',lookButton()],
+   ['To‘plam','Yozgi','obraz','Yozgi ko‘ylak, lab bo‘yog‘i va 11 ta atirgul',lookButton()],
    ['Kosmetika','Marjon','rangi','Iliq marjon rangli lab bo‘yog‘i','Lab bo‘yog‘ini ko‘rish'],
    ['Gullar','Bog‘','atirgullari','Nafis rangdagi o‘n bir dona atirgul','Guldasta tanlash']
  ])[index];
@@ -39,6 +39,10 @@ function translate(){
  const action=$('.hero-cta');
  action.innerHTML=copy[4]+arrow;
  action.dataset.act=index===0?'look':index===1?'details':'jump';
+ if(!p||index===0&&!look.every(item)){
+   action.dataset.act='jump';action.innerHTML=catalog()+arrow;
+   $('.lead').textContent=cat(group[index]);
+ }
  action.dataset.category=group[index];action.dataset.id=p?.id||'';
  shopperLink.hidden=!p;
  if(p){
@@ -109,7 +113,7 @@ function fallback(){
  loading=true;
  const script=document.createElement('script');script.src='angles.js';
  script.onload=()=>{holder.append(backup);schedule()};
- script.onerror=()=>{backup.src=$('[data-id="2"].tile-pic img').currentSrc;holder.append(backup)};
+ script.onerror=()=>{if(item(2))backup.src=imageURL(item(2).image);holder.append(backup)};
  document.head.append(script);
 }
 function moveArt(next){
@@ -118,7 +122,7 @@ function moveArt(next){
 const portraitLayout=matchMedia('(max-aspect-ratio:1/1), (max-width:640px)');
 function composition(){
  const portrait=portraitLayout.matches;
- if(inspectMode||activeScene!==1)return {portrait};
+ if(inspectMode||activeScene!==1||!hero.clientHeight)return {portrait};
  const h=hero.clientHeight;
  const top=header.offsetHeight+6;
  const storyEdge=$('.story').offsetTop+(getComputedStyle($('.eyebrow')).visibility==='hidden'?$('h1').offsetTop:0);
@@ -220,7 +224,7 @@ hero.addEventListener('touchend',ev=>{
 },{passive:true});
 function inspect(){
  const body=$('.detail-photo');
- if(!body)return;
+ if(!body||inspectMode)return;
  inspectMode=true;spin=0;pitch=0;u=v=aimX=aimY=0;
  const space=document.createElement('div');space.className='inspection';
  space.innerHTML='<div class="podium"></div><button class="turn-hint" type="button">'+turnIcon+tr('Повернуть','Aylantirish')+'</button>'+
@@ -238,6 +242,7 @@ function release(){
  inspectMode=false;moveArt(host);spin=pitch=0;
 }
 function dialog(view,id){
+ if(view!=='product'&&$('#product-page .detail-photo')){sync();return}
  const was=inspectMode;
  release();
  if(view==='product'&&id===2){
@@ -248,11 +253,15 @@ function dialog(view,id){
  }
  sync();
 }
+function page(id){
+ release();scrollState();
+ if(id===2)dialog('product',2);else sync();
+}
 function added(id){
  const bag=$('.tools [data-act="cart"]');
  if(!motionOK()||!bag)return;
  bag.animate([{scale:'1'},{scale:'1.26'},{scale:'1'}],{duration:460,delay:320});
- const from=panel.open?$('.detail-photo img'):$('.tile-pic[data-id="'+id+'"] img');
+ const from=panel.open?$('#panel .detail-photo img'):$('#product-page .detail-photo[data-id="'+id+'"] img')||$('.tile-pic[data-id="'+id+'"] img');
  if(!from||!from.isConnected)return;
  const a=from.getBoundingClientRect(),b=bag.getBoundingClientRect();
  const clone=from.cloneNode();clone.className='flying';clone.alt='';
@@ -268,7 +277,7 @@ function revealGrid(){
  $$('.tile').slice(0,8).forEach((el,i)=>el.animate([{opacity:.38,translate:'0 18px'},{opacity:1,translate:'0 0'}],{duration:460,easing:'cubic-bezier(.18,.83,.3,1)',delay:47*i,fill:'backwards'}));
 }
 // The first row is already visible. Reveal the remaining photographs once.
-const products=$('.products');
+const products=$('#catalog .products');
 const finePointer=matchMedia('(hover:hover) and (pointer:fine)');
 if(window.IntersectionObserver){
  const reveal=new IntersectionObserver((rows,obs)=>{
@@ -308,11 +317,11 @@ products.addEventListener('pointerleave',resetTilt);
 products.addEventListener('focusin',resetTilt);
 function scrollState(){
  const edge=hero.getBoundingClientRect().bottom;
- header.classList.toggle('over-film',scrollY<28&&$('#dropdown').hidden);
+ header.classList.toggle('over-film',edge>0&&scrollY<28&&$('#dropdown').hidden&&SHOP.appearance?.cover!==false);
  const show=edge>header.getBoundingClientRect().bottom+2;
  if(show!==isVisible){isVisible=show;sync()}
 }
-window.filmShop={translate,dialog,inspect,added,revealGrid};
+window.filmShop={translate,dialog,inspect,added,revealGrid,page};
 new MutationObserver(()=>{locking=!$('#dropdown').hidden;scrollState();sync()}).observe($('#dropdown'),{attributes:true,attributeFilter:['hidden']});
 addEventListener('scroll',scrollState,{passive:true});addEventListener('resize',()=>{scrollState();schedule()});
 document.addEventListener('visibilitychange',sync);
@@ -320,4 +329,5 @@ narrow.addEventListener('change',()=>{if(activeScene===0)sync()});
 reduced.addEventListener('change',()=>{paused=reduced.matches;playLabel();sync()});
 hero.addEventListener('focusin',e=>{if(e.target.matches(':focus-visible')&&!e.target.matches('.play-state')){paused=true;playLabel();sync()}});
 scrollState();setScene(0);
+if(!$('#product-page').hidden)page(Number($('#product-page').dataset.id));
 })();
